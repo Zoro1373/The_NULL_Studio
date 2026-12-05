@@ -138,6 +138,9 @@ function getAllowedOriginsSet() {
     allowed.add(`https://${ip}:${PORT}`);
     allowed.add(`http://${ip}:5173`);
   }
+  if (process.env.RENDER_EXTERNAL_URL) {
+    allowed.add(process.env.RENDER_EXTERNAL_URL.trim().replace(/\/+$/, ''));
+  }
   if (process.env.ALLOWED_ORIGINS) {
     for (const o of process.env.ALLOWED_ORIGINS.split(',')) {
       const trimmed = o.trim();
