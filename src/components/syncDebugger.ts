@@ -1,0 +1,285 @@
+import type { CRDTStore } from '../store/crdt';
+import type { SyncDebugState, ConflictRecord, SnapshotMeta } from '../types/canvas';
+import { escapeHtml } from '../utils/sanitize';
+
+export class SyncDebuggerDrawer {
+  private container: HTMLElement;
+  private store: CRDTStore;
+  private isOpen: boolean = false;
+  private currentState: SyncDebugState;
+
+  constructor(store: CRDTStore) {
+    this.store = store;
+    this.currentState = store.getSyncDebugState();
+
+    this.container = document.createElement('div');
+    this.container.id = 'syncDebuggerDrawer';
+    this.container.className = 'sync-debugger-drawer';
+    document.body.appendChild(this.container);
+
+    this.render();
+
+    this.store.onSyncDebugChange((state) => {
+      this.currentState = state;
+      if (this.isOpen) {
+        this.updateContent();
+      }
+    });
+
+    window.addEventListener('resolve-conflict', (e: Event) => {
+      const { id, keepOther } = (e as CustomEvent).detail;
+      this.store.resolveConflict(id, keepOther);
+      this.updateContent();
+    });
+  }
+
+  public toggle(): void {
+    this.isOpen = !this.isOpen;
+    this.container.classList.toggle('open', this.isOpen);
+    if (this.isOpen) {
+      this.updateContent();
+    }
+  }
+
+  public open(): void {
+    this.isOpen = true;
+    this.container.classList.add('open');
+    this.updateContent();
+  }
+
+  public close(): void {
+    this.isOpen = false;
+    this.container.classList.remove('open');
+  }
+
+  private render(): void {
+    this.container.innerHTML = `
+      <div class="drawer-header">
+        <div class="drawer-title-group">
+          <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+          </svg>
+          <span class="drawer-title">CRDT Sync & Conflict Debugger</span>
+        </div>
+        <button id="btnCloseDebugger" class="btn-close-drawer">&times;</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- System Guarantees Badge -->
+        <div class="guarantee-banner">
+          <span class="guarantee-tag">Single Y.Doc (CRDT GC)</span>
+          <span class="guarantee-tag">Y.Text Character Diffing</span>
+          <span class="guarantee-tag">Tracked Local Origin</span>
+        </div>
+
+        <!-- Connection & Transports -->
+        <div class="debug-section">
+          <h4 class="debug-heading">Transports & Persistence</h4>
+          <div class="transport-grid">
+            <div class="transport-card">
+              <div class="transport-label">Primary WebSocket Relay</div>
+              <div class="transport-val" id="dbgWsStatus">Connected (Port 3000)</div>
+            </div>
+            <div class="transport-card">
+              <div class="transport-label">Secondary WebRTC P2P</div>
+              <div class="transport-val" id="dbgWebrtcStatus">Inactive</div>
+              <button id="dbgBtnToggleWebrtc" class="btn-micro-action">Toggle WebRTC</button>
+            </div>
+            <div class="transport-card">
+              <div class="transport-label">IndexedDB Persistence</div>
+              <div class="transport-val" id="dbgIdbStatus">Synced (Offline Survivor)</div>
+            </div>
+            <div class="transport-card">
+              <div class="transport-label">Pending Local Mutations</div>
+              <div class="transport-val" id="dbgPendingCount">0 changes queued</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tier A2: Network Controls Panel -->
+        <div class="debug-section">
+          <h4 class="debug-heading">Network Controls</h4>
+          <div class="chaos-buttons-grid">
+            <button id="dbgChaosNormal" class="btn-chaos active">Normal</button>
+            <button id="dbgChaosOffline" class="btn-chaos">Simulate Offline</button>
+            <button id="dbgChaosFlaky" class="btn-chaos">Flaky Network</button>
+            <button id="dbgChaosReconnect" class="btn-chaos">Force Reconnect</button>
+          </div>
+        </div>
+
+        <!-- Tier A3: Version Snapshots & History Slider -->
+        <div class="debug-section">
+          <div class="section-title-row">
+            <h4 class="debug-heading">Version Snapshots & History (Tier A3)</h4>
+            <button id="dbgBtnTakeSnapshot" class="btn-micro-action">+ Take Snapshot</button>
+          </div>
+          <div id="dbgSnapshotList" class="snapshot-list">
+            <div class="empty-state">No saved snapshots yet. Take one to scrub history.</div>
+          </div>
+        </div>
+
+        <!-- Active Conflicts Section -->
+        <div class="debug-section">
+          <div class="section-title-row">
+            <h4 class="debug-heading">Active Scalar Conflicts (<span id="dbgConflictCount">0</span>)</h4>
+          </div>
+          <div id="dbgConflictList" class="conflict-list">
+            <div class="empty-state">No active scalar conflicts detected.</div>
+          </div>
+        </div>
+
+        <!-- Live Merge Log Section (Deep Observer) -->
+        <div class="debug-section">
+          <div class="section-title-row">
+            <h4 class="debug-heading">Live CRDT Merge Log</h4>
+            <span class="text-subtle">Last Sync: <span id="dbgLastSync">Just now</span></span>
+          </div>
+          <div id="dbgMergeLog" class="merge-log-list">
+            <div class="empty-state">Waiting for peer operations...</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btnCloseDebugger')?.addEventListener('click', () => this.close());
+    document.getElementById('dbgBtnToggleWebrtc')?.addEventListener('click', () => {
+      this.store.toggleWebrtc();
+      this.updateContent();
+    });
+
+    // Chaos Handlers
+    document.getElementById('dbgChaosNormal')?.addEventListener('click', () => {
+      this.store.setChaosMode('none');
+      this.updateContent();
+    });
+    document.getElementById('dbgChaosOffline')?.addEventListener('click', () => {
+      this.store.setChaosMode('offline');
+      this.updateContent();
+    });
+    document.getElementById('dbgChaosFlaky')?.addEventListener('click', () => {
+      this.store.setChaosMode('flaky');
+      this.updateContent();
+    });
+    document.getElementById('dbgChaosReconnect')?.addEventListener('click', () => {
+      this.store.setChaosMode('none');
+      this.updateContent();
+    });
+
+    // Snapshot Handlers
+    document.getElementById('dbgBtnTakeSnapshot')?.addEventListener('click', () => {
+      this.store.createSnapshot();
+      this.updateContent();
+    });
+  }
+
+  private updateContent(): void {
+    const wsEl = document.getElementById('dbgWsStatus');
+    const webrtcEl = document.getElementById('dbgWebrtcStatus');
+    const idbEl = document.getElementById('dbgIdbStatus');
+    const pendingEl = document.getElementById('dbgPendingCount');
+    const lastSyncEl = document.getElementById('dbgLastSync');
+    const conflictCountEl = document.getElementById('dbgConflictCount');
+    const conflictListEl = document.getElementById('dbgConflictList');
+    const mergeLogEl = document.getElementById('dbgMergeLog');
+    const snapshotListEl = document.getElementById('dbgSnapshotList');
+    const toggleWebrtcBtn = document.getElementById('dbgBtnToggleWebrtc');
+
+    if (wsEl) {
+      wsEl.textContent = this.store.connectionStatus === 'connected' ? 'Connected (Relay :3000)' : this.store.connectionStatus.toUpperCase();
+      wsEl.className = `transport-val status-${this.store.connectionStatus}`;
+    }
+
+    if (webrtcEl) {
+      webrtcEl.textContent = this.currentState.webrtcActive ? 'Active (P2P Mesh)' : 'Inactive';
+      webrtcEl.style.color = this.currentState.webrtcActive ? '#10b981' : '#94a3b8';
+    }
+
+    if (toggleWebrtcBtn) {
+      toggleWebrtcBtn.textContent = this.currentState.webrtcActive ? 'Disable WebRTC' : 'Enable WebRTC';
+    }
+
+    if (idbEl) {
+      idbEl.textContent = this.currentState.indexedDbSynced ? 'Synced (IndexedDB Ready)' : 'Syncing...';
+    }
+
+    if (pendingEl) {
+      pendingEl.textContent = `${this.currentState.pendingChanges} mutation(s) uncommitted`;
+      pendingEl.style.color = this.currentState.pendingChanges > 0 ? '#f59e0b' : '#10b981';
+    }
+
+    if (lastSyncEl) {
+      lastSyncEl.textContent = this.currentState.lastSyncAt ? new Date(this.currentState.lastSyncAt).toLocaleTimeString() : 'Never';
+    }
+
+    // Render Snapshots
+    const snapshots = this.store.getSnapshots();
+    if (snapshotListEl) {
+      if (snapshots.length === 0) {
+        snapshotListEl.innerHTML = '<div class="empty-state">No saved snapshots yet. Take one to scrub history.</div>';
+      } else {
+        snapshotListEl.innerHTML = snapshots.map((s) => `
+          <div class="snapshot-row">
+            <span class="snapshot-label">${escapeHtml(s.label)}</span>
+            <button class="btn-micro-restore" data-snapshot-id="${escapeHtml(s.id)}">Restore</button>
+          </div>
+        `).join('');
+        snapshotListEl.querySelectorAll('.btn-micro-restore').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-snapshot-id');
+            if (id) {
+              window.dispatchEvent(new CustomEvent('restore-snapshot', { detail: { id } }));
+            }
+          });
+        });
+      }
+    }
+
+    // Render Active Conflicts
+    const conflicts = Array.from(this.store.getActiveConflicts().values());
+    if (conflictCountEl) conflictCountEl.textContent = conflicts.length.toString();
+
+    if (conflictListEl) {
+      if (conflicts.length === 0) {
+        conflictListEl.innerHTML = '<div class="empty-state">No scalar conflicts. All properties converged cleanly.</div>';
+      } else {
+        conflictListEl.innerHTML = conflicts.map(c => `
+          <div class="conflict-item">
+            <div class="conflict-info">
+              <span class="conflict-badge">COLLISION</span>
+              <span class="conflict-field">Property: <strong>${escapeHtml(c.field)}</strong> on #${escapeHtml(c.elementId.slice(0, 8))}</span>
+              <span class="conflict-details">Converged: <code>${escapeHtml(JSON.stringify(c.winning))}</code> | Local: <code>${escapeHtml(JSON.stringify(c.losing))}</code></span>
+            </div>
+            <div class="conflict-actions">
+              <button class="btn-resolve-win" data-conflict-id="${escapeHtml(c.elementId)}" data-keep-other="false">Keep Merged</button>
+              <button class="btn-resolve-lose" data-conflict-id="${escapeHtml(c.elementId)}" data-keep-other="true">Keep Other (${escapeHtml(c.losing)})</button>
+            </div>
+          </div>
+        `).join('');
+        conflictListEl.querySelectorAll('[data-conflict-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-conflict-id');
+            const keepOther = btn.getAttribute('data-keep-other') === 'true';
+            if (id) {
+              window.dispatchEvent(new CustomEvent('resolve-conflict', { detail: { id, keepOther } }));
+            }
+          });
+        });
+      }
+    }
+
+    // Render Merge Log
+    if (mergeLogEl) {
+      if (this.currentState.mergeLog.length === 0) {
+        mergeLogEl.innerHTML = '<div class="empty-state">Waiting for remote peer mutations...</div>';
+      } else {
+        mergeLogEl.innerHTML = this.currentState.mergeLog.slice(0, 20).map(m => `
+          <div class="merge-log-row">
+            <span class="log-time">${escapeHtml(new Date(m.timestamp).toLocaleTimeString().slice(0, 8))}</span>
+            <span class="log-origin">${escapeHtml(m.remoteOrigin.slice(0, 10))}</span>
+            <span class="log-desc">mutated <strong>${escapeHtml(m.field)}</strong> on #${escapeHtml(m.elementId.slice(0, 10))}</span>
+          </div>
+        `).join('');
+      }
+    }
+  }
+}

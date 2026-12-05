@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NullStudio // zero-lag collab canvas</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,500;1,6..96,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Kinetic Launch Intro Reel -->
+  <div id="launchReelContainer"></div>
+
+  <div id="landingView"></div>
+  <div id="dashboardView" style="display:none;"></div>
+  <div id="canvasView" class="app-root" style="display:none;">
+    <!-- Top Toolbar Navigation -->
+    <header id="primaryToolbarContainer" class="app-header"></header>
+
+    <!-- Split Workspace -->
+    <main class="canvas-workspace" id="splitWorkspace">
+      <!-- Primary Client (Alice) -->
+      <section class="client-pane" id="primaryClientPanel">
+        <div class="client-identity-tag">
+          <span class="user-avatar" style="background:#3b82f6;">A</span>
+          <span class="user-name">Client A (Alice)</span>
+          <span class="client-origin-pill">Local Origin</span>
+        </div>
+
+        <div class="canvas-viewport-wrapper" id="primaryCanvasContainer"></div>
+        
+        <!-- Positioned Text Editor Overlay for in-place note editing -->
+        <textarea id="textEditorOverlay" class="canvas-text-overlay" style="display:none;" spellcheck="false"></textarea>
+
+        <!-- Live Telemetry HUD -->
+        <div id="primaryHudContainer" class="telemetry-overlay"></div>
+
+        <!-- Floating Zoom Controls -->
+        <div id="canvasZoomBar" class="canvas-zoom-bar" role="group" aria-label="Canvas Zoom Controls">
+          <button id="btnZoomOut" class="zoom-btn" title="Zoom Out (-)">−</button>
+          <span id="zoomReadout" class="zoom-readout" title="Current Zoom">100%</span>
+          <button id="btnZoomIn" class="zoom-btn" title="Zoom In (+)">+</button>
+          <button id="btnZoomFit" class="zoom-btn" title="Fit to Content (0)">Fit</button>
+        </div>
+      </section>
+
+      <!-- Secondary Client (Bob) for Dual-Client Mode Live Demo -->
+      <section class="client-pane secondary-pane" id="secondaryClientPanel" style="display:none;">
+        <div class="client-identity-tag">
+          <div class="identity-left">
+            <span class="user-avatar" style="background:#ec4899;">B</span>
+            <span class="user-name">Client B (Bob)</span>
+            <span class="client-origin-pill">Peer Replica</span>
+          </div>
+          <div class="identity-actions">
+            <button id="secBtnAddNote" class="btn-micro" title="Add Note as Bob">+ Note</button>
+            <button id="secBtnAddBox" class="btn-micro" title="Add Box as Bob">+ Box</button>
+            <button id="secBtnAddCircle" class="btn-micro" title="Add Circle as Bob">+ Circle</button>
+            <button id="secBtnAddText" class="btn-micro" title="Add Text as Bob">+ Text</button>
+            <button id="secBtnConnect" class="btn-micro" title="Connect elements as Bob">&rarr; Connect</button>
+            <button id="secBtnDelete" class="btn-micro" title="Delete Bob's selected element">Del</button>
+            <button id="secBtnUndo" class="btn-micro" title="Undo Bob's action only">Undo</button>
+            <button id="secBtnRedo" class="btn-micro" title="Redo Bob's action">Redo</button>
+            <button id="secBtnFit" class="btn-micro" title="Fit Bob's view to content">Fit</button>
+          </div>
+        </div>
+
+        <div class="canvas-viewport-wrapper" id="secondaryCanvasContainer"></div>
+        <textarea id="secondaryTextEditorOverlay" class="canvas-text-overlay" style="display:none;" spellcheck="false"></textarea>
+        <div id="secondaryHudContainer" class="telemetry-overlay"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Quick Help Bar -->
+    <footer class="shortcuts-footer">
+      <div class="shortcut-item"><kbd>V</kbd> Select</div>
+      <div class="shortcut-item"><kbd>N</kbd> Sticky</div>
+      <div class="shortcut-item"><kbd>R</kbd> Box</div>
+      <div class="shortcut-item"><kbd>C</kbd> Circle</div>
+      <div class="shortcut-item"><kbd>T</kbd> Text</div>
+      <div class="shortcut-item"><kbd>L</kbd> Connect</div>
+      <div class="shortcut-item"><kbd>H</kbd> / <kbd>Space</kbd> Pan</div>
+      <div class="shortcut-item"><kbd>Ctrl</kbd>+<kbd>Z</kbd> Undo</div>
+      <div class="shortcut-item"><kbd>Ctrl</kbd>+<kbd>Y</kbd> Redo</div>
+      <div class="shortcut-item"><kbd>Del</kbd> Delete</div>
+      <div class="shortcut-item"><kbd>Esc</kbd> Deselect</div>
+      <div class="shortcut-item" id="btnFitFooter" style="cursor:pointer; color:var(--accent-primary); font-weight:500;" title="Fit whole process to screen"><kbd>0</kbd> Fit process</div>
+      <div class="footer-separator"></div>
+      <div class="shortcut-item text-dim">Scroll to Zoom &bull; Double-click to Edit</div>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

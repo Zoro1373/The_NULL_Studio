@@ -1,0 +1,17 @@
+{
+  "name": "NullStudio",
+  "short_name": "NullStudio",
+  "description": "High-Performance Offline-First Collaborative Canvas with CRDT & Telemetry",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080c16",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
